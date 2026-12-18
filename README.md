@@ -18,6 +18,8 @@ audits the health of the endpoint.
   - [search-stocks](#search-stocks)
   - [create-order](#create-order)
   - [liveness-check](#liveness-check)
+  - [export-stock-center](#export-stock-center)
+  - [export-stock-gwdi](#export-stock-gwdi)
 - [Output](#output)
 - [Development](#development)
   - [Prerequisites](#prerequisites)
@@ -71,11 +73,17 @@ The command puts the `graphql-client` binary in `$GOPATH/bin`.
 
 # Audit the endpoint and write liveness-report.md
 ./graphql-client liveness-check
+
+# Export REGULAR and BACTERIAL strains plus all plasmids
+./graphql-client export-stock-center --out stock_center.json
+
+# Export GWDI strains
+./graphql-client export-stock-gwdi --out stock_gwdi.json
 ```
 
 ## Commands
 
-`graphql-client` has 7 subcommands in 4 groups. Each group sends a different
+`graphql-client` has 9 subcommands in 5 groups. Each group sends a different
 set of GraphQL operations and writes a different kind of output. Every
 subcommand accepts the `--endpoint` flag, which defaults to
 `https://graphql.dictybase.dev/graphql`.
@@ -84,7 +92,8 @@ subcommand accepts the `--endpoint` flag, which defaults to
 
 The 4 catalog commands read a page of the catalog. The search command finds a
 stock when you know only a fragment of its text. The order command writes to
-the API. The liveness command tests the API and writes a Markdown report.
+the API. The liveness command tests the API and writes a Markdown report. The
+2 export commands write catalog files in JSON format.
 
 ### `list-plasmids`
 
@@ -471,11 +480,58 @@ This report comes from a real run against the default endpoint:
 A run with no failure writes the bullet `All GraphQL liveness probes passed.`
 in the `Failure Summary` section.
 
+### `export-stock-center`
+
+Export `REGULAR` strains, `BACTERIAL` strains, and all plasmids into one JSON
+file (`stock_center.json`). The command removes duplicate bacterial strains and
+marks GoldenBraid plasmids with `"goldenbraid": true`. It validates the output
+against the embedded schema (`schemas/stock_center.schema.json`, version
+`1.0.0`) before it replaces the target file.
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--endpoint` | string | `https://graphql.dictybase.dev/graphql` | The URL of the GraphQL endpoint |
+| `--out` | string | (required) | The output path for `stock_center.json` |
+| `--max-drop` | float64 | `0.05` | The maximum drop ratio (`0.0` to `1.0`) against an old `--out` file |
+
+```bash
+./graphql-client export-stock-center \
+  --endpoint https://graphql.dictycr.org/graphql \
+  --out stock_center.json
+```
+
+The command writes to a temporary file in the target directory and renames the
+file into place. If a fetch, schema check, or drop check fails, the command
+exits with status 1 and keeps the old file intact.
+
+### `export-stock-gwdi`
+
+Export `GWDI` strains into one JSON file (`stock_gwdi.json`). The command
+pages through all `GWDI` strains with retry backoff and validates the output
+against the embedded schema (`schemas/stock_gwdi.schema.json`, version
+`1.0.0`).
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--endpoint` | string | `https://graphql.dictybase.dev/graphql` | The URL of the GraphQL endpoint |
+| `--out` | string | (required) | The output path for `stock_gwdi.json` |
+| `--max-drop` | float64 | `0.05` | The maximum drop ratio (`0.0` to `1.0`) against an old `--out` file |
+
+```bash
+./graphql-client export-stock-gwdi \
+  --endpoint https://graphql.dictycr.org/graphql \
+  --out stock_gwdi.json
+```
+
+The command writes atomically in the target directory. If any check fails, the
+old file stays intact.
+
 ## Output
 
 The 6 query and mutation commands write a tab-aligned table and a summary line
 to standard output. The `liveness-check` command writes a Markdown file and
-prints the path of the file.
+prints the path of the file. The 2 export commands write a validated JSON file
+and print its path.
 
 **Plasmids:**
 
@@ -517,6 +573,12 @@ Order created: 17342e12-acd0-4f2a-9456-123e51c0
 
 ```
 Liveness report written to liveness-report.md
+```
+
+**Catalog export:**
+
+```
+Catalog exported to stock_center.json
 ```
 
 ## Development
@@ -572,11 +634,18 @@ Therefore a bad flag value costs no request. The `liveness-check` pipeline adds
 | File | Purpose |
 |------|---------|
 | `main.go` | Entry point, flag names, and default values |
-| `cli_registry.go` | Command and flag descriptors of the 7 subcommands |
+| `cli_registry.go` | Command and flag descriptors of the 9 subcommands |
 | `cmd.go` | Pipelines of the list, search, and order commands |
 | `model.go` | GraphQL query structs, filter types, and result types |
 | `display.go` | Tab-aligned table output and Markdown report output |
 | `errors.go` | Typed error constructors |
 | `liveness.go` | Pipeline of `liveness-check`: validation, probe run, report write |
 | `liveness_model.go` | Probe definitions, GraphQL documents, and report types |
-| `liveness_lenses.go` | Every lens of the project, not only the liveness lenses |
+| `liveness_lenses.go` | Lenses of the list, search, order, and liveness commands |
+| `export.go` | Pipelines of `export-stock-center` and `export-stock-gwdi` |
+| `export_fetch.go` | Cursor pagination and retry backoff for export queries |
+| `export_transform.go` | Plain text cleanup, deduplication, and catalog conversion |
+| `export_validate.go` | Schema validation, drop guard, and atomic write |
+| `export_model.go` | Export GraphQL queries, output structs, and pipeline state |
+| `export_lenses.go` | Lenses for export config, state, and catalog types |
+| `schemas/` | JSON schemas (draft 2020-12) for catalog exports |
