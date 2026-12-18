@@ -244,3 +244,41 @@ func newListFilteredStrainsCommand() *cli.Command {
 		},
 	}
 }
+
+// exportCatalogFlags returns the shared flags of the stock export commands.
+// fp-go:allow-struct-literal urfave/cli flag descriptors
+func exportCatalogFlags(outUsage string) []cli.Flag {
+	return []cli.Flag{
+		endpointFlag(),
+		&cli.StringFlag{
+			Name:     flagOut,
+			Usage:    outUsage,
+			Required: true,
+		},
+		&cli.Float64Flag{
+			Name:  flagMaxDrop,
+			Value: defaultMaxDrop,
+			Usage: "Maximum allowed fractional count drop (0.0-1.0) against existing --out file",
+		},
+	}
+}
+
+// fp-go:allow-struct-literal urfave/cli command descriptor
+func newExportStockCenterCommand() *cli.Command {
+	return &cli.Command{
+		Name:   "export-stock-center",
+		Usage:  "Export REGULAR and BACTERIAL strains plus all plasmids to stock_center.json",
+		Action: RunExportStockCenterCLI,
+		Flags:  exportCatalogFlags("Output path for stock_center.json"),
+	}
+}
+
+// fp-go:allow-struct-literal urfave/cli command descriptor
+func newExportStockGWDICommand() *cli.Command {
+	return &cli.Command{
+		Name:   "export-stock-gwdi",
+		Usage:  "Export GWDI strains to stock_gwdi.json",
+		Action: RunExportStockGWDICLI,
+		Flags:  exportCatalogFlags("Output path for stock_gwdi.json"),
+	}
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dictycr.org/schemas/stock-export/stock_gwdi.schema.json",
+  "title": "Dicty Stock Center GWDI insertion bank",
+  "description": "GWDI strains only. Kept out of stock_center.json because of size; dictyBase searches it server-side at /api/stock-gwdi (substring match on label and summary).",
+  "type": "object",
+  "required": ["_meta", "strains"],
+  "properties": {
+    "_meta": {
+      "type": "object",
+      "required": ["description", "source", "counts", "generated_at", "schema_version"],
+      "properties": {
+        "description": { "type": "string" },
+        "generated_at": { "type": "string", "format": "date-time" },
+        "schema_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "source": {
+          "type": "object",
+          "required": ["name", "api", "license"],
+          "properties": {
+            "name": { "type": "string" },
+            "api": { "type": "string", "format": "uri" },
+            "license": { "type": "string" }
+          }
+        },
+        "counts": {
+          "type": "object",
+          "required": ["strains"],
+          "properties": { "strains": { "type": "integer", "minimum": 0 } }
+        }
+      }
+    },
+    "strains": {
+      "type": "array",
+      "description": "GWDI strains, one row per DBS id, sorted case-insensitively by label.",
+      "items": { "$ref": "#/$defs/strain" }
+    }
+  },
+  "$defs": {
+    "plainText": {
+      "type": "string",
+      "not": { "pattern": "<\\/?[a-zA-Z][^>]*>|&[a-zA-Z]+;|&#[0-9]+;" }
+    },
+    "strain": {
+      "type": "object",
+      "description": "Same shape as a strain in stock_center.json.",
+      "required": ["id", "label", "in_stock"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^DBS\\d{7}$" },
+        "label": { "allOf": [{ "$ref": "#/$defs/plainText" }], "minLength": 1 },
+        "in_stock": { "type": "boolean" },
+        "summary": { "allOf": [{ "$ref": "#/$defs/plainText" }], "minLength": 1 },
+        "genotype": { "allOf": [{ "$ref": "#/$defs/plainText" }], "minLength": 1 },
+        "phenotype": { "allOf": [{ "$ref": "#/$defs/plainText" }], "minLength": 1 },
+        "names": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "allOf": [{ "$ref": "#/$defs/plainText" }], "minLength": 1 }
+        }
+      }
+    }
+  }
+}

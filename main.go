@@ -34,6 +34,8 @@ const (
 	flagEntity         = "entity"
 	flagTimeout        = "timeout"
 	flagOutput         = "output"
+	flagOut            = "out"
+	flagMaxDrop        = "max-drop"
 )
 
 const usageEndpoint = "GraphQL API endpoint URL"
@@ -67,6 +69,8 @@ func main() {
 			newSearchStocksCommand(),
 			newCreateOrderCommand(),
 			newLivenessCheckCommand(),
+			newExportStockCenterCommand(),
+			newExportStockGWDICommand(),
 		},
 	}
 
