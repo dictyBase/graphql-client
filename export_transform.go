@@ -12,7 +12,6 @@ import (
 	O "github.com/IBM/fp-go/v2/option"
 	ORD "github.com/IBM/fp-go/v2/ord"
 	P "github.com/IBM/fp-go/v2/predicate"
-	R "github.com/IBM/fp-go/v2/record"
 	S "github.com/IBM/fp-go/v2/string"
 
 	predord "github.com/dictyBase/fp-go-loom/predicate/ord"
@@ -35,9 +34,9 @@ var (
 		cleanPlainText,
 		strutils.CollapseWhitespace,
 	)
-	dedupeExportStrains  = A.Uniq(exportStrainID)
-	dedupeExportPlasmids = A.Uniq(exportPlasmidID)
-	catalogStrainOrd     = ORD.Semigroup[CatalogStrain]().Concat(
+	dedupeExportStrains   = A.Uniq(exportStrainID)
+	dedupeCatalogPlasmids = A.Uniq(catalogPlasmidIDLens.Get)
+	catalogStrainOrd      = ORD.Semigroup[CatalogStrain]().Concat(
 		F.Pipe1(S.Ord, ORD.ContraMap(catalogStrainLowerLabel)),
 		F.Pipe1(S.Ord, ORD.ContraMap(catalogStrainIDLens.Get)),
 	)
@@ -156,19 +155,8 @@ func formatDepositorValue(dep ExportDepositor) string {
 	)
 }
 
-func buildGoldenBraidSet(ids []string) map[string]bool {
-	return F.Pipe1(
-		ids,
-		A.Reduce(upsertStringKey, R.Empty[string, bool]()),
-	)
-}
-
-func upsertStringKey(acc map[string]bool, id string) map[string]bool {
-	return F.Pipe1(acc, R.UpsertAt(id, true))
-}
-
 func mapCatalogPlasmid(
-	gbSet map[string]bool,
+	goldenBraid bool,
 	p ExportPlasmid,
 ) CatalogPlasmid {
 	id := exportPlasmidID(p)
@@ -185,7 +173,7 @@ func mapCatalogPlasmid(
 		catalogPlasmidDescLens.Set(cleanCollapsedText(p.Summary)),
 		catalogPlasmidDepositorLens.Set(formatDepositor(p.Depositor)),
 		catalogPlasmidGenbankLens.Set(strings.TrimSpace(p.GenbankAccession)),
-		catalogPlasmidGoldenBraidLens.Set(R.Has(id, gbSet)),
+		catalogPlasmidGoldenBraidLens.Set(goldenBraid),
 	)
 }
 
@@ -218,11 +206,17 @@ func buildStockCenterExport(state stockCenterState) StockCenterExport {
 		A.Map(mapCatalogStrain),
 		sortCatalogStrains,
 	)
-	gbSet := buildGoldenBraidSet(scStateGoldenBraidIDsLens.Get(state))
-	plasmids := F.Pipe3(
-		scStatePlasmidsLens.Get(state),
-		dedupeExportPlasmids,
-		A.Map(F.Bind1st(mapCatalogPlasmid, gbSet)),
+	gbPlasmids := F.Pipe1(
+		scStateGoldenBraidPlasmidsLens.Get(state),
+		A.Map(F.Bind1st(mapCatalogPlasmid, true)),
+	)
+	regularPlasmids := F.Pipe1(
+		scStateRegularPlasmidsLens.Get(state),
+		A.Map(F.Bind1st(mapCatalogPlasmid, false)),
+	)
+	plasmids := F.Pipe2(
+		A.ArrayConcatAll(gbPlasmids, regularPlasmids),
+		dedupeCatalogPlasmids,
 		sortCatalogPlasmids,
 	)
 	counts := F.Pipe6(

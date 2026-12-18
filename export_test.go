@@ -158,8 +158,6 @@ func TestMapCatalogStrain(t *testing.T) {
 func TestMapCatalogPlasmid(t *testing.T) {
 	t.Parallel()
 
-	gbSet := buildGoldenBraidSet([]string{"DBP0000502"})
-
 	t.Run("maps GoldenBraid plasmid and full-name last_name rule", func(t *testing.T) {
 		t.Parallel()
 		raw := ExportPlasmid{
@@ -174,7 +172,7 @@ func TestMapCatalogPlasmid(t *testing.T) {
 			},
 		}
 
-		got := mapCatalogPlasmid(gbSet, raw)
+		got := mapCatalogPlasmid(true, raw)
 		require.Equal(t, "DBP0000502", got.ID)
 		require.Equal(t, "p(Myc)2-apm1", got.Name)
 		require.Equal(t, "vector for expression & tagging", got.Description)
@@ -200,7 +198,7 @@ func TestMapCatalogPlasmid(t *testing.T) {
 			},
 		}
 
-		got := mapCatalogPlasmid(gbSet, raw)
+		got := mapCatalogPlasmid(false, raw)
 		require.Equal(t, "DBP0000503", got.Name)
 		require.Equal(t, "Ada Lovelace", got.Depositor)
 		require.False(t, got.GoldenBraid)
@@ -222,7 +220,7 @@ func TestMapCatalogPlasmid(t *testing.T) {
 			InStock:   true,
 			Depositor: nil,
 		}
-		got := mapCatalogPlasmid(gbSet, raw)
+		got := mapCatalogPlasmid(false, raw)
 		require.Empty(t, got.Depositor)
 	})
 }
@@ -246,11 +244,12 @@ func TestBuildStockCenterExportAndSchema(t *testing.T) {
 			{ID: testStrainID3, Label: testKlebsiellaLabel, InStock: true},
 			{ID: testStrainID1, Label: "Alpha", InStock: false},
 		},
-		Plasmids: []ExportPlasmid{
+		RegularPlasmids: []ExportPlasmid{
 			{ID: "DBP0000002", Name: "pZebra", InStock: true},
+		},
+		GoldenBraidPlasmids: []ExportPlasmid{
 			{ID: testPlasmidID1, Name: "palpha", InStock: true},
 		},
-		GoldenBraidIDs: []string{testPlasmidID1},
 	}
 
 	catalog := buildStockCenterExport(state)
@@ -484,18 +483,22 @@ func writeStockCenterMockResponse(
 					`{"id":"DBS0000002","label":"Klebsiella","in_stock":true}]}}}`,
 			))
 		}
-	case strings.Contains(query, "GOLDEN_BRAID") || vars["filter"] != nil:
-		_, _ = w.Write([]byte(
-			`{"data":{"listPlasmids":{"nextCursor":0,"plasmids":[{"id":"DBP0000001"}]}}}`,
-		))
 	default:
-		_, _ = w.Write([]byte(
-			`{"data":{"listPlasmids":{"nextCursor":0,"plasmids":[` +
-				`{"id":"DBP0000001","name":"pGB1","summary":"gb vec","in_stock":true,` +
-				`"genbank_accession":"AB123456","depositor":{"first_name":"Jane","last_name":"Doe"}},` +
-				`{"id":"DBP0000002","name":"pDM304","summary":null,"in_stock":false,` +
-				`"genbank_accession":null,"depositor":null}]}}}`,
-		))
+		filter := vars["filter"].(map[string]any)
+		switch filter["plasmid_type"] {
+		case "GOLDEN_BRAID":
+			_, _ = w.Write([]byte(
+				`{"data":{"listPlasmids":{"nextCursor":0,"plasmids":[` +
+					`{"id":"DBP0000001","name":"pGB1","summary":"gb vec","in_stock":true,` +
+					`"genbank_accession":"AB123456","depositor":{"first_name":"Jane","last_name":"Doe"}}]}}}`,
+			))
+		case "REGULAR":
+			_, _ = w.Write([]byte(
+				`{"data":{"listPlasmids":{"nextCursor":0,"plasmids":[` +
+					`{"id":"DBP0000002","name":"pDM304","summary":null,"in_stock":false,` +
+					`"genbank_accession":null,"depositor":null}]}}}`,
+			))
+		}
 	}
 }
 

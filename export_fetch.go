@@ -235,58 +235,45 @@ func fetchExportStrains(
 	)
 }
 
-func fetchPlasmidPage(
+func makePlasmidFetchSpec(
 	cfg exportConfig,
+	plasmidType PlasmidType,
+) plasmidFetchSpec {
+	return F.Pipe2(
+		plasmidFetchSpec{},
+		plasmidFetchCfgLens.Set(cfg),
+		plasmidFetchTypeLens.Set(plasmidType),
+	)
+}
+
+func fetchPlasmidPage(
+	spec plasmidFetchSpec,
 	cursor int,
 ) IOE.IOEither[error, exportPageResult[ExportPlasmid]] {
-	return F.Pipe1(
-		retryQuery(cfg, func() (*ExportAllPlasmidsQuery, error) {
-			query := new(ExportAllPlasmidsQuery)
-			return query, cfg.Client.Query(cfg.Ctx, query, map[string]any{
-				gqlVarCursor: cursor,
-				flagLimit:    cfg.PlasmidPageSize,
-			})
-		}),
-		IOE.Map[error]((*ExportAllPlasmidsQuery).toPageResult),
-	)
-}
-
-// fp-go:allow-trivial-delegate domain operation binding plasmid page fetcher to cursor pagination
-func fetchExportPlasmids(
-	cfg exportConfig,
-) IOE.IOEither[error, []ExportPlasmid] {
-	return fetchAllPages(cfg, F.Bind1st(fetchPlasmidPage, cfg))
-}
-
-func fetchGoldenBraidPage(
-	cfg exportConfig,
-	cursor int,
-) IOE.IOEither[error, exportPageResult[ExportPlasmidID]] {
+	cfg := plasmidFetchCfgLens.Get(spec)
 	filter := F.Pipe1(
 		PlasmidListFilter{},
-		plasmidFilterTypeLens.Set(PlasmidTypeGoldenBraid),
+		plasmidFilterTypeLens.Set(plasmidFetchTypeLens.Get(spec)),
 	)
 	return F.Pipe1(
-		retryQuery(cfg, func() (*ExportGoldenBraidIDsQuery, error) {
-			query := new(ExportGoldenBraidIDsQuery)
+		retryQuery(cfg, func() (*ExportListPlasmidsQuery, error) {
+			query := new(ExportListPlasmidsQuery)
 			return query, cfg.Client.Query(cfg.Ctx, query, map[string]any{
 				gqlVarCursor: cursor,
 				flagLimit:    cfg.PlasmidPageSize,
 				gqlVarFilter: filter,
 			})
 		}),
-		IOE.Map[error]((*ExportGoldenBraidIDsQuery).toPageResult),
+		IOE.Map[error]((*ExportListPlasmidsQuery).toPageResult),
 	)
 }
 
-func extractExportPlasmidID(item ExportPlasmidID) string {
-	return string(item.ID)
-}
-
-// fp-go:allow-trivial-delegate domain operation fetching and extracting GoldenBraid plasmid ids
-func fetchGoldenBraidIDs(cfg exportConfig) IOE.IOEither[error, []string] {
-	return F.Pipe1(
-		fetchAllPages(cfg, F.Bind1st(fetchGoldenBraidPage, cfg)),
-		IOE.Map[error](A.Map(extractExportPlasmidID)),
+func fetchExportPlasmids(
+	plasmidType PlasmidType,
+	cfg exportConfig,
+) IOE.IOEither[error, []ExportPlasmid] {
+	return fetchAllPages(
+		cfg,
+		F.Bind1st(fetchPlasmidPage, makePlasmidFetchSpec(cfg, plasmidType)),
 	)
 }

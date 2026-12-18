@@ -414,17 +414,17 @@ var (
 			return s
 		},
 	)
-	scStatePlasmidsLens = L.MakeLens(
-		func(s stockCenterState) []ExportPlasmid { return s.Plasmids },
+	scStateRegularPlasmidsLens = L.MakeLens(
+		func(s stockCenterState) []ExportPlasmid { return s.RegularPlasmids },
 		func(s stockCenterState, v []ExportPlasmid) stockCenterState {
-			s.Plasmids = v
+			s.RegularPlasmids = v
 			return s
 		},
 	)
-	scStateGoldenBraidIDsLens = L.MakeLens(
-		func(s stockCenterState) []string { return s.GoldenBraidIDs },
-		func(s stockCenterState, v []string) stockCenterState {
-			s.GoldenBraidIDs = v
+	scStateGoldenBraidPlasmidsLens = L.MakeLens(
+		func(s stockCenterState) []ExportPlasmid { return s.GoldenBraidPlasmids },
+		func(s stockCenterState, v []ExportPlasmid) stockCenterState {
+			s.GoldenBraidPlasmids = v
 			return s
 		},
 	)
@@ -568,6 +568,22 @@ var (
 		func(s strainFetchSpec) StrainType { return s.StrainType },
 		func(s strainFetchSpec, v StrainType) strainFetchSpec {
 			s.StrainType = v
+			return s
+		},
+	)
+
+	// Lenses on plasmidFetchSpec.
+	plasmidFetchCfgLens = L.MakeLens(
+		func(s plasmidFetchSpec) exportConfig { return s.Config },
+		func(s plasmidFetchSpec, v exportConfig) plasmidFetchSpec {
+			s.Config = v
+			return s
+		},
+	)
+	plasmidFetchTypeLens = L.MakeLens(
+		func(s plasmidFetchSpec) PlasmidType { return s.PlasmidType },
+		func(s plasmidFetchSpec, v PlasmidType) plasmidFetchSpec {
+			s.PlasmidType = v
 			return s
 		},
 	)

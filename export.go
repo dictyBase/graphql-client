@@ -55,13 +55,13 @@ var (
 		scStateConfigLens.Get,
 		F.Bind1st(fetchExportStrains, StrainTypeBacterial),
 	)
-	fetchSCPlasmids = F.Flow2(
+	fetchSCRegularPlasmids = F.Flow2(
 		scStateConfigLens.Get,
-		fetchExportPlasmids,
+		F.Bind1st(fetchExportPlasmids, PlasmidTypeRegular),
 	)
-	fetchSCGoldenBraid = F.Flow2(
+	fetchSCGoldenBraidPlasmids = F.Flow2(
 		scStateConfigLens.Get,
-		fetchGoldenBraidIDs,
+		F.Bind1st(fetchExportPlasmids, PlasmidTypeGoldenBraid),
 	)
 	fetchGWDICatalogStrains = F.Flow2(
 		gwdiStateConfigLens.Get,
@@ -138,8 +138,11 @@ func runStockCenterExport(cfg exportConfig) IOE.IOEither[error, string] {
 		IOE.Of[error, stockCenterState],
 		IOE.Bind(scStateRegularLens.Set, fetchSCRegular),
 		IOE.Bind(scStateBacterialLens.Set, fetchSCBacterial),
-		IOE.Bind(scStatePlasmidsLens.Set, fetchSCPlasmids),
-		IOE.Bind(scStateGoldenBraidIDsLens.Set, fetchSCGoldenBraid),
+		IOE.Bind(scStateRegularPlasmidsLens.Set, fetchSCRegularPlasmids),
+		IOE.Bind(
+			scStateGoldenBraidPlasmidsLens.Set,
+			fetchSCGoldenBraidPlasmids,
+		),
 		IOE.Let[error](scStateCatalogLens.Set, buildStockCenterExport),
 		IOE.ChainEitherK(attachValidStockCenterJSON),
 		IOE.Chain(checkStockCenterShrink),

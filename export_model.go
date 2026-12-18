@@ -40,10 +40,6 @@ type ExportPlasmid struct {
 	Depositor        *ExportDepositor `graphql:"depositor"`
 }
 
-type ExportPlasmidID struct {
-	ID graphql.ID `graphql:"id"`
-}
-
 type ExportListStrainsQuery struct {
 	ListStrains struct {
 		NextCursor int64          `graphql:"nextCursor"`
@@ -51,17 +47,10 @@ type ExportListStrainsQuery struct {
 	} `graphql:"listStrains(cursor: $cursor, limit: $limit, filter: $filter)"`
 }
 
-type ExportAllPlasmidsQuery struct {
+type ExportListPlasmidsQuery struct {
 	ListPlasmids struct {
 		NextCursor int64           `graphql:"nextCursor"`
 		Plasmids   []ExportPlasmid `graphql:"plasmids"`
-	} `graphql:"listPlasmids(cursor: $cursor, limit: $limit)"`
-}
-
-type ExportGoldenBraidIDsQuery struct {
-	ListPlasmids struct {
-		NextCursor int64             `graphql:"nextCursor"`
-		Plasmids   []ExportPlasmidID `graphql:"plasmids"`
 	} `graphql:"listPlasmids(cursor: $cursor, limit: $limit, filter: $filter)"`
 }
 
@@ -176,13 +165,13 @@ type exportConfig struct {
 }
 
 type stockCenterState struct {
-	Config         exportConfig
-	Regular        []ExportStrain
-	Bacterial      []ExportStrain
-	Plasmids       []ExportPlasmid
-	GoldenBraidIDs []string
-	Catalog        StockCenterExport
-	Encoded        []byte
+	Config              exportConfig
+	Regular             []ExportStrain
+	Bacterial           []ExportStrain
+	RegularPlasmids     []ExportPlasmid
+	GoldenBraidPlasmids []ExportPlasmid
+	Catalog             StockCenterExport
+	Encoded             []byte
 }
 
 type stockGWDIState struct {
@@ -208,6 +197,11 @@ type atomicWriteState struct {
 type strainFetchSpec struct {
 	Config     exportConfig
 	StrainType StrainType
+}
+
+type plasmidFetchSpec struct {
+	Config      exportConfig
+	PlasmidType PlasmidType
 }
 
 type pageLoopState[T any] struct {
@@ -258,15 +252,8 @@ func (q *ExportListStrainsQuery) toPageResult() exportPageResult[ExportStrain] {
 	}
 }
 
-func (q *ExportAllPlasmidsQuery) toPageResult() exportPageResult[ExportPlasmid] {
+func (q *ExportListPlasmidsQuery) toPageResult() exportPageResult[ExportPlasmid] {
 	return exportPageResult[ExportPlasmid]{
-		NextCursor: q.ListPlasmids.NextCursor,
-		Items:      q.ListPlasmids.Plasmids,
-	}
-}
-
-func (q *ExportGoldenBraidIDsQuery) toPageResult() exportPageResult[ExportPlasmidID] {
-	return exportPageResult[ExportPlasmidID]{
 		NextCursor: q.ListPlasmids.NextCursor,
 		Items:      q.ListPlasmids.Plasmids,
 	}
